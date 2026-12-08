@@ -41,7 +41,7 @@ router.patch(
 router.patch(
   '/:id/status',
   authGuard,
-  authorize(USER_ROLES.DOCTOR, USER_ROLES.ADMIN),
+  authorize(USER_ROLES.DOCTOR),
   validateAppointmentId,
   updateAppointmentStatus
 );

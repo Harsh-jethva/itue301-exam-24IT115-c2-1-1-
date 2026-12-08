@@ -24,7 +24,7 @@ async function findUserByEmail(User, email) {
 
 async function register(req, res, next) {
   try {
-    const { name, email, password } = req.body || {};
+    const { name, email, password, phone } = req.body || {};
 
     if (!name || typeof name !== 'string' || !name.trim()) {
       throw new AppError(400, 'Name is required.');
@@ -58,6 +58,7 @@ async function register(req, res, next) {
     const payload = {
       name: name.trim(),
       email: normalizedEmail,
+      ...(phone !== undefined ? { phone: String(phone).trim() } : {}),
       // Always enforce patient role on self-registration; ignore client-supplied role
       role: USER_ROLES.PATIENT,
       ...(usesPasswordHashField

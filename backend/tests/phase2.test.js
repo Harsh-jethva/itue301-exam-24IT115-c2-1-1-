@@ -216,6 +216,8 @@ describe('MediSlot Phase 2 Backend Verification', () => {
     assert.equal(badIdRes.status, 400);
 
     // Valid input passes validation and reaches Phase 3 integration point (503 when model not registered)
+    registerModel('Doctor', null);
+    registerModel('Appointment', null);
     const validInputRes = await requestJson('/api/v1/appointments', {
       method: 'POST',
       headers: { Authorization: `Bearer ${patientToken}` },

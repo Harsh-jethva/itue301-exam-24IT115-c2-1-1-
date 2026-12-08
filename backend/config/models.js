@@ -11,7 +11,7 @@ const registeredModels = {};
  * 3. Phase 3 model module at ../models/<name>.js if present
  */
 function resolveModel(name) {
-  if (registeredModels[name]) {
+  if (Object.prototype.hasOwnProperty.call(registeredModels, name)) {
     return registeredModels[name];
   }
 
