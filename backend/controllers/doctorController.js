@@ -1,6 +1,12 @@
 const { getDoctorModel } = require('../config/models');
 const { isValidObjectId } = require('../middleware/validateAppointment');
 const AppError = require('../utils/AppError');
+const {
+  CACHE_KEYS,
+  getCache,
+  invalidateCache,
+  setCache,
+} = require('../utils/cache');
 
 const ALLOWED_DOCTOR_UPDATE_FIELDS = [
   'name',
@@ -33,11 +39,24 @@ function formatDoctor(doc) {
 
 async function listDoctors(req, res, next) {
   try {
+    const cachedDoctors = getCache(CACHE_KEYS.DOCTORS_LIST);
+    if (cachedDoctors !== undefined) {
+      return res.status(200).json({
+        success: true,
+        cached: true,
+        data: cachedDoctors,
+      });
+    }
+
     const Doctor = requireDoctorModel();
     const doctors = await Doctor.find().sort({ name: 1 });
+    const formatted = doctors.map(formatDoctor);
+    setCache(CACHE_KEYS.DOCTORS_LIST, formatted);
+
     return res.status(200).json({
       success: true,
-      data: doctors.map(formatDoctor),
+      cached: false,
+      data: formatted,
     });
   } catch (err) {
     return next(err);
@@ -73,6 +92,8 @@ async function updateDoctor(req, res, next) {
     if (!updated) {
       throw new AppError(404, 'Doctor not found.');
     }
+
+    invalidateCache(CACHE_KEYS.DOCTORS_LIST);
 
     return res.status(200).json({
       success: true,

@@ -3,11 +3,21 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import NavBar from './components/NavBar';
 import ProtectedRoute from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
-import BookAppointmentPage from './pages/BookAppointmentPage';
 import LoginPage from './pages/LoginPage';
-import MyAppointmentsPage from './pages/MyAppointmentsPage';
 
+const BookAppointmentPage = lazy(() => import('./pages/BookAppointmentPage'));
+const MyAppointmentsPage = lazy(() => import('./pages/MyAppointmentsPage'));
 const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
+
+function PageFallback({ label }) {
+  return (
+    <div className="page">
+      <div className="card loading-state" role="status">
+        {label}
+      </div>
+    </div>
+  );
+}
 
 export function AppRoutes() {
   return (
@@ -20,7 +30,9 @@ export function AppRoutes() {
             path="/book"
             element={
               <ProtectedRoute>
-                <BookAppointmentPage />
+                <Suspense fallback={<PageFallback label="Loading booking form..." />}>
+                  <BookAppointmentPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />
@@ -28,22 +40,16 @@ export function AppRoutes() {
             path="/my-appointments"
             element={
               <ProtectedRoute>
-                <MyAppointmentsPage />
+                <Suspense fallback={<PageFallback label="Loading appointments..." />}>
+                  <MyAppointmentsPage />
+                </Suspense>
               </ProtectedRoute>
             }
           />
           <Route
             path="/doctor"
             element={
-              <Suspense
-                fallback={
-                  <div className="page">
-                    <div className="card loading-state" role="status">
-                      Loading Doctor Panel...
-                    </div>
-                  </div>
-                }
-              >
+              <Suspense fallback={<PageFallback label="Loading Doctor Panel..." />}>
                 <DoctorPanel />
               </Suspense>
             }

@@ -1,11 +1,65 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import AppointmentCard from '../components/AppointmentCard';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ALLOWED_TIME_SLOTS, DOCTORS } from '../utils/constants';
 import { calculatePayableFee } from '../utils/feeUtils';
+
+const originalFetch = globalThis.fetch;
+
+beforeEach(() => {
+  globalThis.fetch = vi.fn(async (url, opts) => {
+    const target = String(url);
+    if (target.endsWith('/auth/login')) {
+      const reqBody = opts?.body ? JSON.parse(opts.body) : {};
+      const isDoctor = String(reqBody.email || '').includes('dr.');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            token: 'test-jwt-token',
+            user: {
+              id: 'u1',
+              name: isDoctor ? 'Dr. Patel' : 'Nehang Pandya',
+              email: reqBody.email || 'patient@charusat.edu.in',
+              role: isDoctor ? 'doctor' : 'patient',
+            },
+          },
+        }),
+      };
+    }
+    if (target.endsWith('/doctors')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: DOCTORS.map((d) => ({ ...d, specialization: d.specialty, isAvailable: true })),
+        }),
+      };
+    }
+    if (target.endsWith('/appointments/my')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: [] }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: {} }),
+    };
+  });
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 function AuthProbe() {
   const { user, token, role, login, logout } = useAuth();
@@ -48,7 +102,7 @@ describe('MediSlot Phase 1 Verification', () => {
     expect(screen.getByRole('heading', { name: /sign in to medislot/i })).toBeInTheDocument();
   });
 
-  it('AuthContext manages user, token, role, login() and logout()', () => {
+  it('AuthContext manages user, token, role, login() and logout()', async () => {
     render(
       <AuthProvider>
         <AuthProbe />
@@ -61,9 +115,11 @@ describe('MediSlot Phase 1 Verification', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Trigger Login' }));
 
-    expect(screen.getByTestId('auth-user')).not.toHaveTextContent('none');
-    expect(screen.getByTestId('auth-token')).not.toHaveTextContent('none');
-    expect(screen.getByTestId('auth-role')).toHaveTextContent('doctor');
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-user')).not.toHaveTextContent('none');
+      expect(screen.getByTestId('auth-token')).not.toHaveTextContent('none');
+      expect(screen.getByTestId('auth-role')).toHaveTextContent('doctor');
+    });
 
     fireEvent.click(screen.getByRole('button', { name: 'Trigger Logout' }));
 
@@ -126,7 +182,13 @@ describe('MediSlot Phase 1 Verification', () => {
       </MemoryRouter>
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /sign in/i }));
+    fireEvent.change(screen.getByLabelText(/email address/i), {
+      target: { value: 'patient@charusat.edu.in' },
+    });
+    fireEvent.change(screen.getByLabelText(/password/i), {
+      target: { value: 'password123' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^sign in$/i }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /book an appointment/i })).toBeInTheDocument();

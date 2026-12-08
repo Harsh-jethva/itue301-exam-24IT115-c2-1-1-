@@ -1,4 +1,6 @@
-import { createContext, useCallback, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { setUnauthorizedHandler } from '../services/apiClient';
+import { loginUser, registerPatient } from '../services/clinicService';
 
 const AUTH_STORAGE_KEY = 'medislot_auth';
 
@@ -26,53 +28,20 @@ function loadInitialAuth() {
 
 export function AuthProvider({ children }) {
   const [authState, setAuthState] = useState(loadInitialAuth);
+  const [sessionMessage, setSessionMessage] = useState('');
 
-  const login = useCallback((credentialsOrUser, providedToken) => {
-    let nextState;
-
-    if (credentialsOrUser && credentialsOrUser.user && credentialsOrUser.token) {
-      nextState = {
-        user: credentialsOrUser.user,
-        token: credentialsOrUser.token,
-        role: credentialsOrUser.role || credentialsOrUser.user.role || 'patient',
-      };
-    } else if (providedToken) {
-      nextState = {
-        user: credentialsOrUser,
-        token: providedToken,
-        role: credentialsOrUser?.role || 'patient',
-      };
-    } else {
-      const email = credentialsOrUser?.email?.trim() || 'patient@charusat.edu.in';
-      const role = credentialsOrUser?.role || 'patient';
-      const inferredName =
-        credentialsOrUser?.name?.trim() ||
-        email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-      nextState = {
-        user: {
-          name: inferredName,
-          email,
-          role,
-        },
-        token: `medislot-token-${Date.now()}`,
-        role,
-      };
-    }
-
+  const persistAuth = useCallback((nextState) => {
     setAuthState(nextState);
     try {
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(nextState));
     } catch {
       // Ignore storage errors
     }
-
-    return nextState;
   }, []);
 
-  const logout = useCallback(() => {
-    const emptyState = { user: null, token: null, role: null };
-    setAuthState(emptyState);
+  const logout = useCallback((reason = '') => {
+    setAuthState({ user: null, token: null, role: null });
+    setSessionMessage(typeof reason === 'string' ? reason : '');
     try {
       localStorage.removeItem(AUTH_STORAGE_KEY);
     } catch {
@@ -80,11 +49,60 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  useEffect(() => {
+    setUnauthorizedHandler((msg) => {
+      logout(msg || 'Session expired. Please sign in again.');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [logout]);
+
+  const login = useCallback(
+    async (credentialsOrUser, providedToken) => {
+      setSessionMessage('');
+      let nextState;
+
+      if (credentialsOrUser && credentialsOrUser.user && credentialsOrUser.token) {
+        nextState = {
+          user: credentialsOrUser.user,
+          token: credentialsOrUser.token,
+          role: credentialsOrUser.role || credentialsOrUser.user.role || 'patient',
+        };
+      } else if (providedToken) {
+        nextState = {
+          user: credentialsOrUser,
+          token: providedToken,
+          role: credentialsOrUser?.role || 'patient',
+        };
+      } else {
+        const result = await loginUser({
+          email: credentialsOrUser?.email?.trim(),
+          password: credentialsOrUser?.password,
+        });
+        nextState = {
+          user: result.user,
+          token: result.token,
+          role: result.user?.role || 'patient',
+        };
+      }
+
+      persistAuth(nextState);
+      return nextState;
+    },
+    [persistAuth]
+  );
+
+  const register = useCallback(async ({ name, email, password, phone }) => {
+    setSessionMessage('');
+    return registerPatient({ name, email, password, phone });
+  }, []);
+
   const value = {
     user: authState.user,
     token: authState.token,
     role: authState.role,
+    sessionMessage,
     login,
+    register,
     logout,
   };
 

@@ -16,6 +16,8 @@ export const VISIT_TYPES = {
 
 export const APPOINTMENT_STATUS = {
   BOOKED: 'booked',
+  CHECKED_IN: 'checked-in',
+  IN_CONSULTATION: 'in-consultation',
   COMPLETED: 'completed',
   CANCELLED: 'cancelled',
 };
@@ -26,6 +28,18 @@ export const STATUS_COLOR_MAP = {
     color: '#1e40af',
     border: '#93c5fd',
     label: 'Booked',
+  },
+  'checked-in': {
+    background: '#fef3c7',
+    color: '#92400e',
+    border: '#fcd34d',
+    label: 'Checked-In',
+  },
+  'in-consultation': {
+    background: '#e0e7ff',
+    color: '#3730a3',
+    border: '#a5b4fc',
+    label: 'In Consultation',
   },
   completed: {
     background: '#dcfce7',

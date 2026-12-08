@@ -3,6 +3,7 @@ const {
   getDoctorModel,
 } = require('../config/models');
 const AppError = require('../utils/AppError');
+const { appointmentEmitter } = require('../utils/appointmentEvents');
 const {
   ACTIVE_APPOINTMENT_STATUSES,
   APPOINTMENT_STATUSES,
@@ -107,6 +108,10 @@ async function createAppointment(req, res, next) {
       }
     }
 
+    setImmediate(() => {
+      appointmentEmitter.emit('appointment:created', savedAppointment);
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Appointment booked successfully.',
@@ -159,6 +164,10 @@ async function cancelAppointment(req, res, next) {
     appointment.status = APPOINTMENT_STATUSES.CANCELLED;
     await appointment.save();
 
+    setImmediate(() => {
+      appointmentEmitter.emit('appointment:cancelled', appointment);
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Appointment cancelled successfully.',
@@ -203,6 +212,10 @@ async function updateAppointmentStatus(req, res, next) {
 
     appointment.status = nextStatus;
     await appointment.save();
+
+    setImmediate(() => {
+      appointmentEmitter.emit('appointment:statusChanged', appointment);
+    });
 
     return res.status(200).json({
       success: true,
