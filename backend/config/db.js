@@ -5,7 +5,9 @@ async function connectDB(uri = process.env.MONGO_URI) {
     throw new Error('MONGO_URI is not configured in environment variables.');
   }
 
-  await mongoose.connect(uri);
+  await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 3000,
+  });
   return mongoose.connection;
 }
 
